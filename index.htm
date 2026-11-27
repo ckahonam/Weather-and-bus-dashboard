@@ -472,8 +472,8 @@
                 <span>☀️ 即時與分時天氣</span>
                 <span class="psr-badge" style="background-color: #ffb6c1;">每時予報</span>
                 <select class="district-select" id="districtSelect" onchange="changeDistrict(this.value)">
-                    <option value="沙田">沙田 / 大圍</option>
-                    <option value="大埔" selected>大埔 / 林村</option>
+                    <option value="沙田" selected>沙田 / 大圍</option>
+                    <option value="大埔">大埔 / 林村</option>
                     <option value="屯門">屯門</option>
                     <option value="荃灣">荃灣</option>
                     <option value="九龍城">九龍城</option>
@@ -486,7 +486,7 @@
             </div>
             <div class="weather-info">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                    <h3 id="weatherLocationName" style="margin: 0; font-size: 1.3rem; color: #444;">大埔 / 林村 🎯</h3>
+                    <h3 id="weatherLocationName" style="margin: 0; font-size: 1.3rem; color: #444;">沙田 / 大圍 🎯</h3>
                     <div class="weather-desc-badge" id="weatherGeneralBadge">大致多雲</div>
                 </div>
                 
@@ -660,7 +660,7 @@
                 hlsPlayer = null;
             }
 
-            if (Hls && Hls.isSupported() && (url.indexOf('.m3u8') !== -1 || url.indexOf('akamaihd') !== -1)) {
+            if (typeof Hls !== 'undefined' && Hls && Hls.isSupported() && (url.indexOf('.m3u8') !== -1 || url.indexOf('akamaihd') !== -1)) {
                 hlsPlayer = new Hls();
                 hlsPlayer.loadSource(url);
                 hlsPlayer.attachMedia(audio);
@@ -726,13 +726,39 @@
         }
 
         // -------------------------------------------------------------
-        // 2. 香港天文台天氣 API 整合
+        // 2. 香港天文台天氣 API 整合（預設沙田 / 大圍並記憶選擇）
         // -------------------------------------------------------------
-        var currentDistrict = "大埔";
+        var currentDistrict = "沙田";
+
+        function loadSavedDistrict() {
+            try {
+                var saved = localStorage.getItem('my_dashboard_district');
+                if (saved) {
+                    currentDistrict = saved;
+                }
+            } catch (e) {}
+
+            var selectElem = document.getElementById('districtSelect');
+            if (selectElem) {
+                selectElem.value = currentDistrict;
+                var selectedOpt = selectElem.options[selectElem.selectedIndex];
+                var label = selectedOpt ? selectedOpt.text : currentDistrict;
+                document.getElementById('weatherLocationName').innerText = label + ' 🎯';
+            }
+        }
 
         function changeDistrict(val) {
             currentDistrict = val;
-            document.getElementById('weatherLocationName').innerText = val + ' 🎯';
+            try {
+                localStorage.setItem('my_dashboard_district', val);
+            } catch (e) {}
+
+            var selectElem = document.getElementById('districtSelect');
+            var label = val;
+            if (selectElem && selectElem.selectedIndex >= 0) {
+                label = selectElem.options[selectElem.selectedIndex].text;
+            }
+            document.getElementById('weatherLocationName').innerText = label + ' 🎯';
             fetchWeather();
         }
 
@@ -1525,7 +1551,7 @@
         }
 
         function saveNewRoute() {
-            var type = document.getElementById('addType5') ? '' : document.getElementById('addType').value;
+            var type = document.getElementById('addType').value;
             var route = document.getElementById('addRoute').value.trim();
             var dest = document.getElementById('addDest').value.trim() || '往 目的地';
             var stopName = document.getElementById('addStopName').value.trim() || '附近車站';
@@ -1564,6 +1590,7 @@
             updateClock();
             setInterval(updateClock, 1000);
 
+            loadSavedDistrict();
             loadSavedRoutes();
             renderBusListUI();
             fetchAllData();
