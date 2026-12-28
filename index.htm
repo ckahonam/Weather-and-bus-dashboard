@@ -221,13 +221,22 @@
         }
         .hourly-card {
             flex: 0 0 auto;
-            width: 62px;
+            width: 66px;
             background-color: #fff8fa;
             border: 1px solid #ffccd5;
             border-radius: 12px;
             padding: 6px 4px;
             text-align: center;
             box-shadow: 0 2px 4px rgba(255, 182, 193, 0.2);
+        }
+        .hourly-rain {
+            font-size: 0.72rem;
+            color: #888;
+            margin-top: 2px;
+            font-weight: bold;
+        }
+        .hourly-rain.high {
+            color: #0288d1;
         }
 
         .warning-badges {
@@ -491,7 +500,7 @@
         <div class="card" style="flex: 0.9;">
             <div class="card-title">
                 <span>☀️ 即時與分時天氣</span>
-                <span class="psr-badge" style="background-color: #ffb6c1;">每時估算</span>
+                <span class="psr-badge" id="hourlyTopBadge" style="background-color: #ffb6c1;">逐時預報</span>
                 <select class="district-select" id="districtSelect" onchange="changeDistrict(this.value)">
                     <option value="沙田" selected>沙田 / 大圍</option>
                     <option value="大埔">大埔 / 林村</option>
@@ -529,8 +538,8 @@
 
                 <div class="hourly-container">
                     <div class="hourly-header">
-                        <span>📅 每小時氣溫預測（估算）</span>
-                        <span style="font-size:0.8rem; color:#888;">僅供參考</span>
+                        <span id="hourlyHeaderTitle">📅 每小時氣溫與降雨預測</span>
+                        <span id="hourlySourceLabel" style="font-size:0.8rem; color:#888;">載入中...</span>
                     </div>
                     <div class="hourly-scroll" id="hourlyForecastList">
                         <!-- 動態生成每小時預測 -->
@@ -819,6 +828,48 @@
             '西貢': ['西貢', '將軍澳']
         };
 
+        var DISTRICT_COORDS = {
+            '沙田': { lat: 22.381, lon: 114.188 },
+            '大埔': { lat: 22.451, lon: 114.164 },
+            '屯門': { lat: 22.391, lon: 113.977 },
+            '荃灣': { lat: 22.371, lon: 114.114 },
+            '九龍城': { lat: 22.328, lon: 114.192 },
+            '觀塘': { lat: 22.313, lon: 114.226 },
+            '中西區': { lat: 22.282, lon: 114.158 },
+            '元朗': { lat: 22.445, lon: 114.022 },
+            '北區': { lat: 22.501, lon: 114.128 },
+            '西貢': { lat: 22.381, lon: 114.270 }
+        };
+
+        function getWmoWeatherEmoji(code, hour) {
+            var isNight = (hour >= 19 || hour < 6);
+            if (code === 0) return isNight ? '🌙' : '☀️';
+            if (code === 1) return isNight ? '🌙' : '🌤️';
+            if (code === 2) return isNight ? '☁️' : '⛅';
+            if (code === 3) return '☁️';
+            if (code === 45 || code === 48) return '🌫️';
+            if (code >= 51 && code <= 57) return '🌦️';
+            if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return '🌧️';
+            if ((code >= 71 && code <= 77) || code === 85 || code === 86) return '❄️';
+            if (code >= 95 && code <= 99) return '⛈️';
+            return isNight ? '🌙' : '⛅';
+        }
+
+        function setHourlyHeaderState(isRealData) {
+            var topBadge = document.getElementById('hourlyTopBadge');
+            var titleElem = document.getElementById('hourlyHeaderTitle');
+            var sourceElem = document.getElementById('hourlySourceLabel');
+            if (isRealData) {
+                if (topBadge) topBadge.innerText = '逐時預報';
+                if (titleElem) titleElem.innerText = '📅 每小時氣溫與降雨預測';
+                if (sourceElem) sourceElem.innerText = 'Open-Meteo';
+            } else {
+                if (topBadge) topBadge.innerText = '每時估算';
+                if (titleElem) titleElem.innerText = '📅 每小時氣溫預測（估算）';
+                if (sourceElem) sourceElem.innerText = '估算（後備）';
+            }
+        }
+
         var HKO_ICON_EMOJI = {
             50: '☀️',
             51: '🌤️',
@@ -991,7 +1042,80 @@
                     document.getElementById('weatherPsr').innerText = '--';
                 }
 
-                generateHourlyForecast(currentTemp, maxTemp, minTemp, psr, weatherDesc);
+                fetchHourlyWeather(currentDistrict, {
+                    currentTemp: currentTemp,
+                    maxTemp: maxTemp,
+                    minTemp: minTemp,
+                    psr: psr,
+                    weatherDesc: weatherDesc
+                });
+            });
+        }
+
+        function fetchHourlyWeather(district, fallbackCtx) {
+            var coords = DISTRICT_COORDS[district] || DISTRICT_COORDS['沙田'];
+            var url = 'https://api.open-meteo.com/v1/forecast'
+                + '?latitude=' + coords.lat
+                + '&longitude=' + coords.lon
+                + '&hourly=temperature_2m,precipitation_probability,weather_code'
+                + '&timezone=Asia%2FHong_Kong'
+                + '&forecast_hours=8';
+
+            httpGet(url, function(err, data) {
+                if (district !== currentDistrict) return;
+
+                if (!err && data && data.hourly && Array.isArray(data.hourly.time) && Array.isArray(data.hourly.temperature_2m)) {
+                    var times = data.hourly.time;
+                    var temps = data.hourly.temperature_2m;
+                    var probs = Array.isArray(data.hourly.precipitation_probability) ? data.hourly.precipitation_probability : [];
+                    var codes = Array.isArray(data.hourly.weather_code) ? data.hourly.weather_code : [];
+                    var listElem = document.getElementById('hourlyForecastList');
+                    if (!listElem) return;
+                    listElem.innerHTML = '';
+
+                    var count = Math.min(times.length, temps.length, 8);
+                    var rendered = 0;
+                    for (var i = 0; i < count; i++) {
+                        if (typeof temps[i] !== 'number') continue;
+                        var timeStr = String(times[i] || '');
+                        var tIdx = timeStr.indexOf('T');
+                        var hhmm = tIdx !== -1 ? timeStr.substring(tIdx + 1, tIdx + 6) : '';
+                        var hourNum = parseInt(hhmm.substring(0, 2), 10);
+                        if (isNaN(hourNum)) hourNum = (new Date().getHours() + i) % 24;
+                        if (!hhmm) hhmm = pad2(hourNum) + ':00';
+
+                        var icon = getWmoWeatherEmoji(codes[i], hourNum);
+                        var tempRounded = Math.round(temps[i]);
+                        var rainProb = (typeof probs[i] === 'number') ? Math.round(probs[i]) : null;
+                        var rainClass = (rainProb !== null && rainProb >= 30) ? 'hourly-rain high' : 'hourly-rain';
+                        var rainText = (rainProb !== null) ? ('💧' + rainProb + '%') : '';
+
+                        var card = document.createElement('div');
+                        card.className = 'hourly-card';
+                        card.innerHTML =
+                            '<div style="font-size:0.75rem; color:#777; font-weight:bold;">' + escapeHtml(hhmm) + '</div>' +
+                            '<div style="font-size:1.2rem; margin:3px 0;">' + icon + '</div>' +
+                            '<div style="font-size:0.92rem; font-weight:bold; color:#ffa500;">' + tempRounded + '°</div>' +
+                            (rainText ? ('<div class="' + rainClass + '">' + rainText + '</div>') : '');
+                        listElem.appendChild(card);
+                        rendered++;
+                    }
+
+                    if (rendered > 0) {
+                        setHourlyHeaderState(true);
+                        return;
+                    }
+                }
+
+                // Fall back to clearly labeled estimate if Open-Meteo is unreachable
+                setHourlyHeaderState(false);
+                generateHourlyForecast(
+                    fallbackCtx.currentTemp,
+                    fallbackCtx.maxTemp,
+                    fallbackCtx.minTemp,
+                    fallbackCtx.psr,
+                    fallbackCtx.weatherDesc
+                );
             });
         }
 
@@ -1001,7 +1125,7 @@
             listElem.innerHTML = '';
 
             if (isNaN(currentTemp)) {
-                listElem.innerHTML = '<div style="color:#888; font-size:0.85rem; padding:6px;">暫無估算數據</div>';
+                listElem.innerHTML = '<div style="color:#888; font-size:0.85rem; padding:6px;">暫無逐時天氣數據</div>';
                 return;
             }
 
