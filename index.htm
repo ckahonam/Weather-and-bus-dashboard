@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>我的日常 Dashboard - 巴士小巴天氣通</title>
     <link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
-    <!-- 引入 Hls.js 以支援主流瀏覽器播放 m3u8 / Live 串流電台 -->
-    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <!-- Load pinned hls.js version for reliable playback on older Firefox/Android tablets -->
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js"></script>
     <style>
         * {
             box-sizing: border-box;
@@ -86,6 +86,25 @@
         .btn-teal {
             background-color: #008b8b;
             color: white;
+        }
+        .btn-editing {
+            background-color: #2e7d32;
+            color: white;
+        }
+        .edit-hint {
+            display: none;
+            background-color: #fff3cd;
+            color: #795548;
+            border: 1px dashed #ffb74d;
+            border-radius: 10px;
+            padding: 6px 10px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        .edit-hint.active {
+            display: block;
         }
 
         /* 主要內容排版 */
@@ -231,8 +250,6 @@
             display: flex;
             flex-direction: column;
             gap: 10px;
-            max-height: 620px;
-            overflow-y: auto;
         }
 
         .bus-item {
@@ -248,7 +265,11 @@
             user-select: none;
             -webkit-user-select: none;
         }
-        .bus-item:active {
+        .bus-item.editing {
+            cursor: grab;
+            touch-action: none;
+        }
+        .bus-item.editing:active {
             cursor: grabbing;
         }
         .bus-item.dragging {
@@ -459,7 +480,7 @@
             <span class="date-display" id="date">載入中...</span>
         </div>
         <div class="header-actions">
-            <button class="btn btn-pink" onclick="toggleEditMode()">✏️ 編輯路線</button>
+            <button class="btn btn-pink" id="editModeBtn" onclick="toggleEditMode()">✏️ 編輯路線</button>
             <button class="btn btn-teal" onclick="openAddRouteModal()">➕ 新增路線</button>
             <button class="btn" style="background-color: #ffd700;" onclick="fetchAllData()">🔄 更新</button>
         </div>
@@ -470,7 +491,7 @@
         <div class="card" style="flex: 0.9;">
             <div class="card-title">
                 <span>☀️ 即時與分時天氣</span>
-                <span class="psr-badge" style="background-color: #ffb6c1;">每時予報</span>
+                <span class="psr-badge" style="background-color: #ffb6c1;">每時估算</span>
                 <select class="district-select" id="districtSelect" onchange="changeDistrict(this.value)">
                     <option value="沙田" selected>沙田 / 大圍</option>
                     <option value="大埔">大埔 / 林村</option>
@@ -508,8 +529,8 @@
 
                 <div class="hourly-container">
                     <div class="hourly-header">
-                        <span>📅 每小時氣溫與降雨預測</span>
-                        <span style="font-size:0.8rem; color:#888;">逐時趨勢</span>
+                        <span>📅 每小時氣溫預測（估算）</span>
+                        <span style="font-size:0.8rem; color:#888;">僅供參考</span>
                     </div>
                     <div class="hourly-scroll" id="hourlyForecastList">
                         <!-- 動態生成每小時預測 -->
@@ -524,11 +545,11 @@
                     </div>
                     <div class="radio-controls">
                         <div class="radio-selector">
-                            <button class="radio-btn active" onclick="selectRadio('rthk1', '香港電台 第一台', 'https://rthkaudio1-lh.akamaihd.net/i/radio1_1@355864/master.m3u8')">RTHK 1</button>
-                            <button class="radio-btn" onclick="selectRadio('rthk2', '香港電台 第二台', 'https://rthkaudio2-lh.akamaihd.net/i/radio2_1@355865/master.m3u8')">RTHK 2</button>
-                            <button class="radio-btn" onclick="selectRadio('rthk4', '香港電台 第四台', 'https://rthkaudio4-lh.akamaihd.net/i/radio4_1@355867/master.m3u8')">RTHK 4</button>
-                            <button class="radio-btn" onclick="selectRadio('metro_info', '新城知訊台', 'https://metrostream.hk/info')">新城知識</button>
-                            <button class="radio-btn" onclick="selectRadio('metro_fin', '新城財經台', 'https://metrostream.hk/finance')">新城財經</button>
+                            <button class="radio-btn active" onclick="selectRadio(this, 'rthk1', '香港電台 第一台', 'https://rthkradio1-live.akamaized.net/hls/live/2035313/radio1/master.m3u8')">RTHK 1</button>
+                            <button class="radio-btn" onclick="selectRadio(this, 'rthk2', '香港電台 第二台', 'https://rthkradio2-live.akamaized.net/hls/live/2040078/radio2/master.m3u8')">RTHK 2</button>
+                            <button class="radio-btn" onclick="selectRadio(this, 'rthk4', '香港電台 第四台', 'https://rthkradio4-live.akamaized.net/hls/live/2040080/radio4/master.m3u8')">RTHK 4</button>
+                            <button class="radio-btn" onclick="selectRadio(this, 'metro_info', '新城知訊台', 'https://1603884249.rsc.cdn77.org/1603884249/index.m3u8')">新城知訊</button>
+                            <button class="radio-btn" onclick="selectRadio(this, 'metro_fin', '新城財經台', 'https://1716664847.rsc.cdn77.org/1716664847/index.m3u8')">新城財經</button>
                         </div>
                         <button class="btn btn-teal" style="padding: 4px 10px; font-size: 0.85rem;" id="playBtn" onclick="toggleRadio()">► 播放</button>
                     </div>
@@ -544,6 +565,7 @@
                 <span>🚌 樓下巴士/小巴到站時間</span>
                 <span style="font-size: 0.8rem; font-weight: normal; color: #888;" id="lastUpdateNotice">自動更新中</span>
             </div>
+            <div class="edit-hint" id="editHint">拖曳卡片可調較次序，按右上角 ✕ 可刪除路線</div>
             
             <div class="bus-list" id="busList">
                 <!-- 巴士/小巴列表將由 JS 動態生成 -->
@@ -569,7 +591,7 @@
             <div class="form-group">
                 <label>2. 輸入路線號碼</label>
                 <div style="display: flex; gap: 8px;">
-                    <input type="text" class="form-control" id="addRoute" placeholder="例如: 283, 64K, 63A, 80K" value="63A">
+                    <input type="text" class="form-control" id="addRoute" placeholder="例如: 283, 64K, 63A, 80K">
                     <button class="btn btn-teal" style="white-space:nowrap;" onclick="searchRouteStops()">🔍 搜尋車站</button>
                 </div>
             </div>
@@ -603,23 +625,64 @@
 
     <script>
         // -------------------------------------------------------------
-        // 核心網絡與日期工具函式
+        // Core network, escaping, and date helpers
         // -------------------------------------------------------------
+        function pad2(num) {
+            return num < 10 ? '0' + num : String(num);
+        }
+
+        function escapeHtml(str) {
+            if (str === null || typeof str === 'undefined') return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         function httpGet(url, callback) {
-            fetch(url)
-                .then(function(response) {
-                    if (!response.ok) {
-                        throw new Error('HTTP status ' + response.status);
+            if (typeof fetch === 'function') {
+                fetch(url)
+                    .then(function(response) {
+                        if (!response.ok) {
+                            throw new Error('HTTP status ' + response.status);
+                        }
+                        return response.json();
+                    })
+                    .then(function(data) {
+                        callback(null, data);
+                    })
+                    .catch(function(err) {
+                        console.error('HTTP Request error:', url, err);
+                        callback(err, null);
+                    });
+                return;
+            }
+
+            // XMLHttpRequest fallback for older WebViews/browsers without fetch
+            try {
+                var xhr = new XMLHttpRequest();
+                xhr.open('GET', url, true);
+                xhr.onreadystatechange = function() {
+                    if (xhr.readyState !== 4) return;
+                    if (xhr.status >= 200 && xhr.status < 300) {
+                        try {
+                            callback(null, JSON.parse(xhr.responseText));
+                        } catch (parseErr) {
+                            callback(parseErr, null);
+                        }
+                    } else {
+                        callback(new Error('HTTP status ' + xhr.status), null);
                     }
-                    return response.json();
-                })
-                .then(function(data) {
-                    callback(null, data);
-                })
-                .catch(function(err) {
-                    console.error('HTTP Request error:', url, err);
-                    callback(err, null);
-                });
+                };
+                xhr.onerror = function() {
+                    callback(new Error('Network error'), null);
+                };
+                xhr.send();
+            } catch (err) {
+                callback(err, null);
+            }
         }
 
         function parseIsoDate(isoStr) {
@@ -629,9 +692,9 @@
 
         function updateClock() {
             var now = new Date();
-            var h = String(now.getHours()).padStart(2, '0');
-            var m = String(now.getMinutes()).padStart(2, '0');
-            var s = String(now.getSeconds()).padStart(2, '0');
+            var h = pad2(now.getHours());
+            var m = pad2(now.getMinutes());
+            var s = pad2(now.getSeconds());
             var clockElem = document.getElementById('clock');
             if (clockElem) clockElem.innerText = h + ':' + m + ':' + s;
 
@@ -644,11 +707,19 @@
         }
 
         // -------------------------------------------------------------
-        // 電台播放邏輯
+        // Radio stream playback logic
         // -------------------------------------------------------------
-        var currentAudioUrl = 'https://rthkaudio1-lh.akamaihd.net/i/radio1_1@355864/master.m3u8';
+        var currentAudioUrl = 'https://rthkradio1-live.akamaized.net/hls/live/2035313/radio1/master.m3u8';
         var isPlaying = false;
         var hlsPlayer = null;
+
+        function resetRadioUi(statusText) {
+            isPlaying = false;
+            var playBtn = document.getElementById('playBtn');
+            var status = document.getElementById('radioStatus');
+            if (playBtn) playBtn.innerText = '► 播放';
+            if (status && statusText) status.innerText = statusText;
+        }
 
         function playStreamUrl(url) {
             var audio = document.getElementById('audioPlayer');
@@ -659,8 +730,9 @@
                 hlsPlayer.destroy();
                 hlsPlayer = null;
             }
+            if (status) status.innerText = '電台載入中...';
 
-            if (typeof Hls !== 'undefined' && Hls && Hls.isSupported() && (url.indexOf('.m3u8') !== -1 || url.indexOf('akamaihd') !== -1)) {
+            if (typeof Hls !== 'undefined' && Hls && Hls.isSupported() && (url.indexOf('.m3u8') !== -1 || url.indexOf('akamaized') !== -1)) {
                 hlsPlayer = new Hls();
                 hlsPlayer.loadSource(url);
                 hlsPlayer.attachMedia(audio);
@@ -669,12 +741,20 @@
                         isPlaying = true;
                         playBtn.innerText = '❚❚ 暫停';
                         status.innerText = '播放中 🎶';
-                    }).catch(function(e) {
-                        status.innerText = '點擊播放收聽';
+                    }).catch(function() {
+                        resetRadioUi('點擊播放收聽');
                     });
                 });
-                hlsPlayer.on(Hls.Events.ERROR, function() {
-                    status.innerText = '電台載入中...';
+                hlsPlayer.on(Hls.Events.ERROR, function(event, data) {
+                    if (data && data.fatal) {
+                        if (hlsPlayer) {
+                            hlsPlayer.destroy();
+                            hlsPlayer = null;
+                        }
+                        resetRadioUi('電台暫時無法播放');
+                    } else if (status && !isPlaying) {
+                        status.innerText = '電台連線緩衝中...';
+                    }
                 });
             } else {
                 audio.src = url;
@@ -682,23 +762,23 @@
                     isPlaying = true;
                     playBtn.innerText = '❚❚ 暫停';
                     status.innerText = '播放中 🎶';
-                }).catch(function(err) {
-                    status.innerText = '無法載入電台';
+                }).catch(function() {
+                    resetRadioUi('無法載入電台');
                 });
             }
         }
 
-        function selectRadio(id, name, url) {
+        function selectRadio(btnElem, id, name, url) {
             var btns = document.querySelectorAll('.radio-btn');
             for (var i = 0; i < btns.length; i++) {
                 btns[i].classList.remove('active');
             }
-            if (window.event && window.event.target) {
-                window.event.target.classList.add('active');
+            if (btnElem && btnElem.classList) {
+                btnElem.classList.add('active');
             }
             document.getElementById('radioStationName').innerText = name;
             currentAudioUrl = url;
-            
+
             if (isPlaying) {
                 playStreamUrl(url);
             } else {
@@ -708,8 +788,6 @@
 
         function toggleRadio() {
             var audio = document.getElementById('audioPlayer');
-            var playBtn = document.getElementById('playBtn');
-            var status = document.getElementById('radioStatus');
 
             if (!isPlaying) {
                 playStreamUrl(currentAudioUrl);
@@ -719,16 +797,76 @@
                     hlsPlayer = null;
                 }
                 audio.pause();
-                isPlaying = false;
-                playBtn.innerText = '► 播放';
-                status.innerText = '已暫停 ⏸️';
+                resetRadioUi('已暫停 ⏸️');
             }
         }
 
         // -------------------------------------------------------------
-        // 2. 香港天文台天氣 API 整合（預設沙田 / 大圍並記憶選擇）
+        // 2. Hong Kong Observatory API (default: Sha Tin / Tai Wai)
         // -------------------------------------------------------------
-        var currentDistrict = "沙田";
+        var currentDistrict = '沙田';
+
+        var DISTRICT_TEMP_MAP = {
+            '沙田': ['沙田'],
+            '大埔': ['大埔'],
+            '屯門': ['屯門'],
+            '荃灣': ['荃灣可觀', '荃灣城門谷', '荃灣'],
+            '九龍城': ['九龍城'],
+            '觀塘': ['觀塘'],
+            '中西區': ['香港公園', '香港天文台'],
+            '元朗': ['元朗公園', '元朗'],
+            '北區': ['打鼓嶺'],
+            '西貢': ['西貢', '將軍澳']
+        };
+
+        var HKO_ICON_EMOJI = {
+            50: '☀️',
+            51: '🌤️',
+            52: '⛅',
+            53: '🌦️',
+            54: '🌦️',
+            60: '☁️',
+            61: '☁️',
+            62: '🌧️',
+            63: '🌧️',
+            64: '🌧️',
+            65: '⛈️',
+            70: '🌙',
+            71: '🌙',
+            72: '🌙',
+            73: '🌙',
+            74: '🌙',
+            75: '🌙',
+            76: '☁️',
+            77: '🌙',
+            80: '💨',
+            81: '☀️',
+            82: '💧',
+            83: '🌫️',
+            84: '🌫️',
+            85: '🌫️',
+            90: '☀️',
+            91: '☀️',
+            92: '🌡️',
+            93: '❄️'
+        };
+
+        function getHkoWeatherEmoji(code) {
+            return HKO_ICON_EMOJI[code] || '⛅';
+        }
+
+        function findDistrictTemp(tempList, district) {
+            if (!Array.isArray(tempList) || tempList.length === 0) return '--';
+            var candidates = DISTRICT_TEMP_MAP[district] || [district];
+            for (var c = 0; c < candidates.length; c++) {
+                for (var i = 0; i < tempList.length; i++) {
+                    if (tempList[i].place && tempList[i].place.indexOf(candidates[c]) !== -1) {
+                        return tempList[i].value;
+                    }
+                }
+            }
+            return tempList[0].value;
+        }
 
         function loadSavedDistrict() {
             try {
@@ -742,6 +880,11 @@
             if (selectElem) {
                 selectElem.value = currentDistrict;
                 var selectedOpt = selectElem.options[selectElem.selectedIndex];
+                if (!selectedOpt) {
+                    currentDistrict = '沙田';
+                    selectElem.value = currentDistrict;
+                    selectedOpt = selectElem.options[selectElem.selectedIndex];
+                }
                 var label = selectedOpt ? selectedOpt.text : currentDistrict;
                 document.getElementById('weatherLocationName').innerText = label + ' 🎯';
             }
@@ -771,28 +914,27 @@
                 }
 
                 var temp = '--';
-                if (data.temperature && data.temperature.data) {
-                    for (var i = 0; i < data.temperature.data.length; i++) {
-                        if (data.temperature.data[i].place.indexOf(currentDistrict) !== -1) {
-                            temp = data.temperature.data[i].value;
-                            break;
-                        }
-                    }
-                    if (temp === '--' && data.temperature.data.length > 0) {
-                        temp = data.temperature.data[0].value;
-                    }
+                if (data.temperature && Array.isArray(data.temperature.data)) {
+                    temp = findDistrictTemp(data.temperature.data, currentDistrict);
                 }
                 document.getElementById('weatherTemp').innerText = temp + '°';
 
-                if (data.humidity && data.humidity.data && data.humidity.data.length > 0) {
+                if (Array.isArray(data.icon) && data.icon.length > 0) {
+                    var iconElem = document.getElementById('weatherIcon');
+                    if (iconElem) iconElem.innerText = getHkoWeatherEmoji(data.icon[0]);
+                }
+
+                if (data.humidity && Array.isArray(data.humidity.data) && data.humidity.data.length > 0) {
                     document.getElementById('weatherHumidity').innerText = data.humidity.data[0].value + '%';
                 }
 
                 var rainVal = '0';
-                if (data.rainfall && data.rainfall.data) {
+                if (data.rainfall && Array.isArray(data.rainfall.data)) {
                     for (var j = 0; j < data.rainfall.data.length; j++) {
-                        if (data.rainfall.data[j].place.indexOf(currentDistrict) !== -1) {
-                            rainVal = data.rainfall.data[j].max || '0';
+                        if (data.rainfall.data[j].place && data.rainfall.data[j].place.indexOf(currentDistrict) !== -1) {
+                            rainVal = (typeof data.rainfall.data[j].max !== 'undefined' && data.rainfall.data[j].max !== null)
+                                ? data.rainfall.data[j].max
+                                : '0';
                             break;
                         }
                     }
@@ -801,13 +943,18 @@
 
                 var warningContainer = document.getElementById('warningBadges');
                 warningContainer.innerHTML = '';
-                if (data.warningMessage) {
-                    for (var w = 0; w < data.warningMessage.length; w++) {
-                        var badge = document.createElement('span');
-                        badge.className = 'warning-badge';
-                        badge.innerText = data.warningMessage[w];
-                        warningContainer.appendChild(badge);
-                    }
+                var warnings = [];
+                if (Array.isArray(data.warningMessage)) {
+                    warnings = data.warningMessage;
+                } else if (typeof data.warningMessage === 'string' && data.warningMessage.trim() !== '') {
+                    warnings = [data.warningMessage.trim()];
+                }
+                for (var w = 0; w < warnings.length; w++) {
+                    if (!warnings[w]) continue;
+                    var badge = document.createElement('span');
+                    badge.className = 'warning-badge';
+                    badge.innerText = warnings[w];
+                    warningContainer.appendChild(badge);
                 }
 
                 document.getElementById('weatherDesc').innerText = '天文台即時觀測數據';
@@ -818,23 +965,33 @@
         function fetchFndWeather(currentTemp) {
             var fndUrl = 'https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=fnd&lang=tc';
             httpGet(fndUrl, function(err, fndData) {
-                var minTemp = 25, maxTemp = 31, psr = '中', weatherDesc = '大致多雲';
-                if (!err && fndData && fndData.weatherForecast && fndData.weatherForecast.length > 0) {
+                var minTemp = NaN, maxTemp = NaN, psr = '--', weatherDesc = '';
+                if (!err && fndData && Array.isArray(fndData.weatherForecast) && fndData.weatherForecast.length > 0) {
                     var todayFnd = fndData.weatherForecast[0];
-                    if (todayFnd.forecastMaxtemp) maxTemp = todayFnd.forecastMaxtemp.value;
-                    if (todayFnd.forecastMintemp) minTemp = todayFnd.forecastMintemp.value;
-                    if (todayFnd.psr) psr = todayFnd.psr;
+                    if (todayFnd.forecastMaxtemp && typeof todayFnd.forecastMaxtemp.value !== 'undefined') {
+                        maxTemp = todayFnd.forecastMaxtemp.value;
+                    }
+                    if (todayFnd.forecastMintemp && typeof todayFnd.forecastMintemp.value !== 'undefined') {
+                        minTemp = todayFnd.forecastMintemp.value;
+                    }
+                    if (todayFnd.PSR || todayFnd.psr) psr = todayFnd.PSR || todayFnd.psr;
                     if (todayFnd.forecastWeather) weatherDesc = todayFnd.forecastWeather;
 
-                    document.getElementById('weatherTempRange').innerText = '今日預測: ' + minTemp + ' - ' + maxTemp + '°C';
+                    document.getElementById('weatherTempRange').innerText =
+                        (!isNaN(minTemp) && !isNaN(maxTemp))
+                            ? ('今日預測: ' + minTemp + ' - ' + maxTemp + '°C')
+                            : '今日預測: --°C';
                     document.getElementById('weatherPsr').innerText = psr;
-                    document.getElementById('weatherGeneralBadge').innerText = weatherDesc.length > 12 ? weatherDesc.substring(0, 12) + '...' : weatherDesc;
+                    if (weatherDesc) {
+                        document.getElementById('weatherGeneralBadge').innerText =
+                            weatherDesc.length > 12 ? weatherDesc.substring(0, 12) + '...' : weatherDesc;
+                    }
                 } else {
-                    document.getElementById('weatherTempRange').innerText = '今日預測: 25 - 31°C';
-                    document.getElementById('weatherPsr').innerText = '中';
+                    document.getElementById('weatherTempRange').innerText = '今日預測: 暫未取得';
+                    document.getElementById('weatherPsr').innerText = '--';
                 }
 
-                generateHourlyForecast(isNaN(currentTemp) ? 27 : currentTemp, maxTemp, minTemp, psr, weatherDesc);
+                generateHourlyForecast(currentTemp, maxTemp, minTemp, psr, weatherDesc);
             });
         }
 
@@ -843,14 +1000,19 @@
             if (!listElem) return;
             listElem.innerHTML = '';
 
+            if (isNaN(currentTemp)) {
+                listElem.innerHTML = '<div style="color:#888; font-size:0.85rem; padding:6px;">暫無估算數據</div>';
+                return;
+            }
+
             var now = new Date();
             var currentHour = now.getHours();
             var isRainy = weatherDesc && (weatherDesc.indexOf('雨') !== -1 || weatherDesc.indexOf('雷') !== -1);
-            
+
             for (var i = 0; i < 7; i++) {
                 var targetHour = (currentHour + i) % 24;
-                var hourStr = (targetHour < 10 ? '0' : '') + targetHour + ':00';
-                
+                var hourStr = pad2(targetHour) + ':00';
+
                 var tempOffset = Math.sin(((targetHour - 9) / 24) * 2 * Math.PI) * 2.5;
                 var estTemp = Math.round(currentTemp + tempOffset);
                 if (!isNaN(maxTemp) && estTemp > maxTemp) estTemp = maxTemp;
@@ -871,7 +1033,7 @@
 
                 var card = document.createElement('div');
                 card.className = 'hourly-card';
-                card.innerHTML = 
+                card.innerHTML =
                     '<div style="font-size:0.75rem; color:#777; font-weight:bold;">' + hourStr + '</div>' +
                     '<div style="font-size:1.2rem; margin:3px 0;">' + icon + '</div>' +
                     '<div style="font-size:0.92rem; font-weight:bold; color:#ffa500;">' + estTemp + '°</div>';
@@ -880,43 +1042,119 @@
         }
 
         // -------------------------------------------------------------
-        // 3. 路線儲存與編輯/新增控制邏輯
+        // 3. Route storage, edit mode, and modal controls
         // -------------------------------------------------------------
         var defaultRoutes = [
-            { id: '64k_1', type: 'kmb', route: '64K', dest: '往 太和', stopName: '較寮下', stopId: 'B3A1C78E3AD54316' },
-            { id: '283_mwh', type: 'kmb', route: '283', dest: '往 沙田市中心', stopName: '美槐樓', stopId: 'B8A9CA9839CAED6D' },
-            { id: '989_mwh', type: 'ctb', route: '989', dest: '往 筲箕灣 / 太古', stopName: '美槐樓', stopId: '003298' },
+            { id: '64k_1', type: 'kmb', route: '64K', dest: '往 大埔墟站', stopName: '較寮下', stopId: 'DC6749D20ED5C948' },
+            { id: '283_mwh', type: 'kmb', route: '283', dest: '往 沙田市中心', stopName: '美林邨美槐樓', stopId: '924D67DD8AB7683D' },
+            { id: '989_mwh', type: 'ctb', route: '989', dest: '往 西灣河', stopName: '美林邨美槐樓', stopId: '003096' },
             { id: '63a_msc', type: 'gmb', route: '63A', dest: '往 大圍站', stopName: '美城苑', stopId: '2008224/1/2' }
         ];
 
+        // One-time migration for known-invalid default stop IDs saved on existing tablets
+        var LEGACY_STOP_MIGRATIONS = {
+            'kmb|64K|B3A1C78E3AD54316': { stopId: 'DC6749D20ED5C948', dest: '往 大埔墟站', stopName: '較寮下' },
+            'kmb|283|B8A9CA9839CAED6D': { stopId: '924D67DD8AB7683D', dest: '往 沙田市中心', stopName: '美林邨美槐樓' },
+            'ctb|989|003298': { stopId: '003096', dest: '往 西灣河', stopName: '美林邨美槐樓' }
+        };
+
         var userRoutes = [];
         var isEditingMode = false;
+        var etaCache = {};
+
+        function cloneDefaultRoutes() {
+            var copy = [];
+            for (var i = 0; i < defaultRoutes.length; i++) {
+                var r = defaultRoutes[i];
+                copy.push({
+                    id: r.id,
+                    type: r.type,
+                    route: r.route,
+                    dest: r.dest,
+                    stopName: r.stopName,
+                    stopId: r.stopId
+                });
+            }
+            return copy;
+        }
 
         function loadSavedRoutes() {
             try {
                 var saved = localStorage.getItem('my_dashboard_routes');
                 if (saved) {
-                    userRoutes = JSON.parse(saved);
-                } else {
-                    userRoutes = defaultRoutes;
+                    var parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed)) {
+                        var migrated = false;
+                        for (var i = 0; i < parsed.length; i++) {
+                            var r = parsed[i];
+                            if (!r) continue;
+                            var key = r.type + '|' + String(r.route || '').toUpperCase() + '|' + r.stopId;
+                            var fix = LEGACY_STOP_MIGRATIONS[key];
+                            if (fix) {
+                                r.stopId = fix.stopId;
+                                r.dest = fix.dest;
+                                r.stopName = fix.stopName;
+                                migrated = true;
+                            }
+                        }
+                        userRoutes = parsed;
+                        if (migrated) saveRoutesToStorage();
+                        return;
+                    }
                 }
-            } catch(e) {
-                userRoutes = defaultRoutes;
-            }
+            } catch (e) {}
+            userRoutes = cloneDefaultRoutes();
         }
 
         function saveRoutesToStorage() {
             try {
                 localStorage.setItem('my_dashboard_routes', JSON.stringify(userRoutes));
-            } catch(e) {}
+            } catch (e) {}
+        }
+
+        function updateEditModeUi() {
+            var btn = document.getElementById('editModeBtn');
+            var hint = document.getElementById('editHint');
+            if (btn) {
+                if (isEditingMode) {
+                    btn.innerText = '✅ 完成編輯';
+                    btn.classList.remove('btn-pink');
+                    btn.classList.add('btn-editing');
+                } else {
+                    btn.innerText = '✏️ 編輯路線';
+                    btn.classList.remove('btn-editing');
+                    btn.classList.add('btn-pink');
+                }
+            }
+            if (hint) {
+                if (isEditingMode) {
+                    hint.classList.add('active');
+                } else {
+                    hint.classList.remove('active');
+                }
+            }
         }
 
         function toggleEditMode() {
             isEditingMode = !isEditingMode;
+            updateEditModeUi();
             renderBusListUI();
         }
 
         function openAddRouteModal() {
+            var routeInput = document.getElementById('addRoute');
+            var destInput = document.getElementById('addDest');
+            var stopNameInput = document.getElementById('addStopName');
+            var stopIdInput = document.getElementById('addStopId');
+            var stopSelect = document.getElementById('addStopSelect');
+            var stopGroup = document.getElementById('stopSelectGroup');
+            if (routeInput) routeInput.value = '';
+            if (destInput) destInput.value = '';
+            if (stopNameInput) stopNameInput.value = '';
+            if (stopIdInput) stopIdInput.value = '';
+            if (stopSelect) stopSelect.innerHTML = '';
+            if (stopGroup) stopGroup.style.display = 'none';
+
             var modal = document.getElementById('routeModal');
             if (modal) modal.classList.add('active');
         }
@@ -928,6 +1166,7 @@
 
         function deleteRoute(id) {
             userRoutes = userRoutes.filter(function(r) { return r.id !== id; });
+            delete etaCache[id];
             saveRoutesToStorage();
             renderBusListUI();
             fetchRouteETAs();
@@ -946,39 +1185,91 @@
                 var r = userRoutes[i];
                 var typeClass = (r.type === 'gmb') ? 'gmb' : ((r.type === 'ctb') ? 'ctb' : '');
                 var badgeLabel = (r.type === 'gmb') ? (r.route + ' 小巴') : r.route;
+                var cached = etaCache[r.id];
+                var mainHtml = cached ? cached.mainHtml : '載入中';
+                var subText = cached ? cached.subText : '--';
 
                 var item = document.createElement('div');
                 item.className = 'bus-item' + (isEditingMode ? ' editing' : '');
                 item.id = 'bus-card-' + r.id;
-                item.setAttribute('draggable', 'true');
-                item.setAttribute('data-index', i);
+                item.setAttribute('draggable', isEditingMode ? 'true' : 'false');
+                item.setAttribute('data-index', String(i));
 
-                item.innerHTML = 
-                    '<button class="bus-delete-btn" onclick="deleteRoute(\'' + r.id + '\')">✕</button>' +
-                    '<div class="bus-route ' + typeClass + '">' + badgeLabel + '</div>' +
-                    '<div class="bus-dest">' +
-                        '<div class="bus-dest-title">' + r.dest + '</div>' +
-                        '<div class="bus-stop-name">🚏 ' + r.stopName + '</div>' +
-                    '</div>' +
-                    '<div class="bus-eta-box">' +
-                        '<div class="bus-eta" id="eta-main-' + r.id + '">載入中</div>' +
-                        '<div class="bus-eta-small" id="eta-sub-' + r.id + '">--</div>' +
-                    '</div>';
+                var delBtn = document.createElement('button');
+                delBtn.className = 'bus-delete-btn';
+                delBtn.type = 'button';
+                delBtn.innerText = '✕';
+                (function(routeId) {
+                    delBtn.addEventListener('click', function(e) {
+                        e.stopPropagation();
+                        deleteRoute(routeId);
+                    });
+                })(r.id);
 
-                addDragListeners(item);
+                var routeBadge = document.createElement('div');
+                routeBadge.className = 'bus-route' + (typeClass ? ' ' + typeClass : '');
+                routeBadge.innerText = badgeLabel;
+
+                var destBox = document.createElement('div');
+                destBox.className = 'bus-dest';
+                destBox.innerHTML =
+                    '<div class="bus-dest-title">' + escapeHtml(r.dest) + '</div>' +
+                    '<div class="bus-stop-name">🚏 ' + escapeHtml(r.stopName) + '</div>';
+
+                var etaBox = document.createElement('div');
+                etaBox.className = 'bus-eta-box';
+                var etaMain = document.createElement('div');
+                etaMain.className = 'bus-eta';
+                etaMain.id = 'eta-main-' + r.id;
+                etaMain.innerHTML = mainHtml;
+                var etaSub = document.createElement('div');
+                etaSub.className = 'bus-eta-small';
+                etaSub.id = 'eta-sub-' + r.id;
+                etaSub.innerText = subText;
+                etaBox.appendChild(etaMain);
+                etaBox.appendChild(etaSub);
+
+                item.appendChild(delBtn);
+                item.appendChild(routeBadge);
+                item.appendChild(destBox);
+                item.appendChild(etaBox);
+
+                if (isEditingMode) {
+                    addDragListeners(item);
+                }
                 container.appendChild(item);
             }
         }
 
         // -------------------------------------------------------------
-        // 拖曳排序邏輯 (支援電腦滑鼠與流動裝置觸控)
+        // Drag-and-drop sorting (enabled only in edit mode)
         // -------------------------------------------------------------
         var draggedIdx = null;
         var touchDraggedIdx = null;
         var touchElement = null;
 
+        function clearDragHighlights() {
+            var items = document.querySelectorAll('.bus-item');
+            for (var k = 0; k < items.length; k++) {
+                items[k].classList.remove('drag-over');
+                items[k].classList.remove('dragging');
+            }
+        }
+
+        function moveRouteItem(fromIdx, toIdx) {
+            if (fromIdx === null || isNaN(fromIdx) || isNaN(toIdx) || fromIdx === toIdx) return;
+            var movedItem = userRoutes.splice(fromIdx, 1)[0];
+            userRoutes.splice(toIdx, 0, movedItem);
+            saveRoutesToStorage();
+            renderBusListUI();
+        }
+
         function addDragListeners(item) {
             item.addEventListener('dragstart', function(e) {
+                if (!isEditingMode) {
+                    e.preventDefault();
+                    return;
+                }
                 draggedIdx = parseInt(this.getAttribute('data-index'), 10);
                 this.classList.add('dragging');
                 if (e.dataTransfer) {
@@ -987,18 +1278,16 @@
             });
 
             item.addEventListener('dragend', function() {
-                this.classList.remove('dragging');
-                var items = document.querySelectorAll('.bus-item');
-                for (var k = 0; k < items.length; k++) {
-                    items[k].classList.remove('drag-over');
-                }
+                clearDragHighlights();
+                draggedIdx = null;
             });
 
             item.addEventListener('dragover', function(e) {
+                if (!isEditingMode || draggedIdx === null) return;
                 e.preventDefault();
                 if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
                 var targetIdx = parseInt(this.getAttribute('data-index'), 10);
-                if (draggedIdx !== null && targetIdx !== draggedIdx) {
+                if (targetIdx !== draggedIdx) {
                     this.classList.add('drag-over');
                 }
             });
@@ -1008,27 +1297,26 @@
             });
 
             item.addEventListener('drop', function(e) {
+                if (!isEditingMode || draggedIdx === null) return;
                 e.preventDefault();
                 this.classList.remove('drag-over');
                 var targetIdx = parseInt(this.getAttribute('data-index'), 10);
-                if (draggedIdx !== null && draggedIdx !== targetIdx) {
-                    var movedItem = userRoutes.splice(draggedIdx, 1)[0];
-                    userRoutes.splice(targetIdx, 0, movedItem);
-                    saveRoutesToStorage();
-                    renderBusListUI();
-                }
+                var fromIdx = draggedIdx;
                 draggedIdx = null;
+                moveRouteItem(fromIdx, targetIdx);
             });
 
             item.addEventListener('touchstart', function(e) {
-                if (e.target.classList.contains('bus-delete-btn')) return;
+                if (!isEditingMode) return;
+                if (e.target && e.target.classList && e.target.classList.contains('bus-delete-btn')) return;
                 touchElement = this;
                 touchDraggedIdx = parseInt(this.getAttribute('data-index'), 10);
                 this.classList.add('dragging');
             }, { passive: true });
 
             item.addEventListener('touchmove', function(e) {
-                if (touchDraggedIdx === null) return;
+                if (!isEditingMode || touchDraggedIdx === null) return;
+                e.preventDefault();
                 var touch = e.touches[0];
                 var target = document.elementFromPoint(touch.clientX, touch.clientY);
                 if (!target) return;
@@ -1040,38 +1328,44 @@
                 if (busCard && busCard !== touchElement) {
                     busCard.classList.add('drag-over');
                 }
-            }, { passive: true });
+            }, { passive: false });
 
             item.addEventListener('touchend', function(e) {
-                if (touchDraggedIdx === null) return;
-                this.classList.remove('dragging');
+                if (!isEditingMode || touchDraggedIdx === null) return;
                 var changedTouch = e.changedTouches[0];
                 var target = document.elementFromPoint(changedTouch.clientX, changedTouch.clientY);
-                var items = document.querySelectorAll('.bus-item');
-                for (var k = 0; k < items.length; k++) {
-                    items[k].classList.remove('drag-over');
-                }
+                var fromIdx = touchDraggedIdx;
+                touchDraggedIdx = null;
+                touchElement = null;
+                clearDragHighlights();
 
                 if (target) {
                     var busCard = target.closest('.bus-item');
                     if (busCard) {
                         var targetIdx = parseInt(busCard.getAttribute('data-index'), 10);
-                        if (!isNaN(targetIdx) && touchDraggedIdx !== targetIdx) {
-                            var movedItem = userRoutes.splice(touchDraggedIdx, 1)[0];
-                            userRoutes.splice(targetIdx, 0, movedItem);
-                            saveRoutesToStorage();
-                            renderBusListUI();
-                        }
+                        moveRouteItem(fromIdx, targetIdx);
                     }
                 }
+            }, { passive: true });
+
+            item.addEventListener('touchcancel', function() {
                 touchDraggedIdx = null;
                 touchElement = null;
+                clearDragHighlights();
             }, { passive: true });
         }
 
         // -------------------------------------------------------------
-        // 4. 到站時間 (ETA) 更新與計算
+        // 4. Arrival time (ETA) fetching and display
         // -------------------------------------------------------------
+        function setRouteEtaDisplay(routeId, mainHtml, subText) {
+            etaCache[routeId] = { mainHtml: mainHtml, subText: subText };
+            var mainElem = document.getElementById('eta-main-' + routeId);
+            var subElem = document.getElementById('eta-sub-' + routeId);
+            if (mainElem) mainElem.innerHTML = mainHtml;
+            if (subElem) subElem.innerText = subText;
+        }
+
         function fetchRouteETAs() {
             for (var i = 0; i < userRoutes.length; i++) {
                 (function(item) {
@@ -1084,23 +1378,24 @@
                     }
                 })(userRoutes[i]);
             }
-            
+
             var d = new Date();
-            var m = String(d.getMinutes()).padStart(2, '0');
-            var s = String(d.getSeconds()).padStart(2, '0');
-            
+            var h = pad2(d.getHours());
+            var m = pad2(d.getMinutes());
+            var s = pad2(d.getSeconds());
+
             var lastNotice = document.getElementById('lastUpdateNotice');
-            if (lastNotice) lastNotice.innerText = '上次更新 ' + d.getHours() + ':' + m + ':' + s;
+            if (lastNotice) lastNotice.innerText = '上次更新 ' + h + ':' + m + ':' + s;
         }
 
-        function updateEtaBox(mainElem, subElem, etas) {
+        function updateEtaBox(routeId, etas) {
             if (!etas || etas.length === 0) {
-                mainElem.innerText = '未有班次';
-                subElem.innerText = '今天班次已結束';
+                setRouteEtaDisplay(routeId, '未有班次', '非服務時間或未有預測');
                 return;
             }
 
             var validEtas = [];
+            var seenTimestamps = {};
             var now = new Date();
 
             for (var i = 0; i < etas.length; i++) {
@@ -1108,11 +1403,12 @@
                 if (!e || !e.eta) continue;
                 var etaDate = parseIsoDate(e.eta);
                 if (etaDate && !isNaN(etaDate.getTime())) {
-                    var diffMins = Math.floor((etaDate.getTime() - now.getTime()) / 60000);
+                    var ts = etaDate.getTime();
+                    if (seenTimestamps[ts]) continue;
+                    seenTimestamps[ts] = true;
+                    var diffMins = Math.floor((ts - now.getTime()) / 60000);
                     if (diffMins >= -1) {
-                        var h = etaDate.getHours();
-                        var m = etaDate.getMinutes();
-                        var timeStr = (h < 10 ? '0' + h : h) + ':' + (m < 10 ? '0' + m : m);
+                        var timeStr = pad2(etaDate.getHours()) + ':' + pad2(etaDate.getMinutes());
                         validEtas.push({
                             mins: diffMins,
                             timeStr: timeStr
@@ -1122,8 +1418,7 @@
             }
 
             if (validEtas.length === 0) {
-                mainElem.innerText = '未有班次';
-                subElem.innerText = '非服務時間或未有預測';
+                setRouteEtaDisplay(routeId, '未有班次', '非服務時間或未有預測');
                 return;
             }
 
@@ -1132,31 +1427,30 @@
             var first = validEtas[0];
             var mainMinsText = first.mins <= 0 ? '即將到站' : first.mins + ' <span style="font-size:1.1rem; font-weight:normal;">分鐘</span>';
             var mainTimeText = '<span style="font-size:0.95rem; color:#666; margin-left:6px; font-weight:normal;">' + first.timeStr + '</span>';
-            mainElem.innerHTML = mainMinsText + mainTimeText;
+            var mainHtml = mainMinsText + mainTimeText;
 
+            var subText = '暫無後續班次';
             if (validEtas.length > 1) {
                 var subs = [];
                 for (var j = 1; j < Math.min(validEtas.length, 3); j++) {
-                    var item = validEtas[j];
-                    var mText = item.mins <= 0 ? '即將' : item.mins + '分';
-                    subs.push(mText + ' (' + item.timeStr + ')');
+                    var nextBus = validEtas[j];
+                    var mText = nextBus.mins <= 0 ? '即將' : nextBus.mins + '分';
+                    subs.push(mText + ' (' + nextBus.timeStr + ')');
                 }
-                subElem.innerText = '後續班次: ' + subs.join('  ');
-            } else {
-                subElem.innerText = '下班約 ' + first.timeStr;
+                subText = '後續班次: ' + subs.join('  ');
             }
+
+            setRouteEtaDisplay(routeId, mainHtml, subText);
         }
 
-        // 九巴 KMB
+        // KMB
         function fetchKmbETA(item) {
-            var url = 'https://data.etabus.gov.hk/v1/transport/kmb/stop-eta/' + item.stopId;
+            var url = 'https://data.etabus.gov.hk/v1/transport/kmb/stop-eta/' + encodeURIComponent(item.stopId);
             httpGet(url, function(err, res) {
-                var mainElem = document.getElementById('eta-main-' + item.id);
-                var subElem = document.getElementById('eta-sub-' + item.id);
-                if (!mainElem) return;
+                if (!document.getElementById('eta-main-' + item.id)) return;
 
-                if (err || !res || !res.data) {
-                    fetchKmbRouteETA(item, mainElem, subElem);
+                if (err || !res || !Array.isArray(res.data)) {
+                    setRouteEtaDisplay(item.id, '連線失敗', '稍後自動重試');
                     return;
                 }
 
@@ -1168,38 +1462,37 @@
                 }
 
                 if (etas.length === 0) {
-                    fetchKmbRouteETA(item, mainElem, subElem);
+                    fetchKmbRouteETA(item);
                 } else {
-                    updateEtaBox(mainElem, subElem, etas);
+                    updateEtaBox(item.id, etas);
                 }
             });
         }
 
-        function fetchKmbRouteETA(item, mainElem, subElem) {
-            var url = 'https://data.etabus.gov.hk/v1/transport/kmb/route-eta/' + item.route + '/1';
+        function fetchKmbRouteETA(item) {
+            // Only match exact stop ID; avoid fuzzy destination-name matching that returns wrong stops
+            var url = 'https://data.etabus.gov.hk/v1/transport/kmb/route-eta/' + encodeURIComponent(item.route) + '/1';
             httpGet(url, function(err, res) {
-                if (err || !res || !res.data) {
-                    mainElem.innerText = '尾班車已過';
-                    subElem.innerText = '今天班次已結束';
+                if (!document.getElementById('eta-main-' + item.id)) return;
+
+                if (err || !res || !Array.isArray(res.data)) {
+                    setRouteEtaDisplay(item.id, '未有班次', '非服務時間或未有預測');
                     return;
                 }
 
                 var etas = [];
                 for (var i = 0; i < res.data.length; i++) {
                     var r = res.data[i];
-                    if (r.eta) {
-                        if ((item.stopId && r.stop === item.stopId) || 
-                            (item.stopName && r.dest_tc && r.dest_tc.indexOf(item.stopName) !== -1)) {
-                            etas.push(r);
-                        }
+                    if (r.eta && item.stopId && r.stop === item.stopId) {
+                        etas.push(r);
                     }
                 }
 
-                updateEtaBox(mainElem, subElem, etas);
+                updateEtaBox(item.id, etas);
             });
         }
 
-        // 專線小巴 GMB
+        // Green Minibus (GMB)
         function fetchGmbETA(item) {
             var url;
             if (item.stopId.indexOf('/') !== -1) {
@@ -1209,13 +1502,10 @@
             }
 
             httpGet(url, function(err, res) {
-                var mainElem = document.getElementById('eta-main-' + item.id);
-                var subElem = document.getElementById('eta-sub-' + item.id);
-                if (!mainElem) return;
+                if (!document.getElementById('eta-main-' + item.id)) return;
 
-                if (err || !res || !res.data || !res.data.eta) {
-                    mainElem.innerText = '未有班次';
-                    subElem.innerText = '';
+                if (err || !res || !res.data || !Array.isArray(res.data.eta)) {
+                    setRouteEtaDisplay(item.id, err ? '連線失敗' : '未有班次', err ? '稍後自動重試' : '非服務時間或未有預測');
                     return;
                 }
 
@@ -1226,39 +1516,153 @@
                     }
                 }
 
-                updateEtaBox(mainElem, subElem, etas);
+                updateEtaBox(item.id, etas);
             });
         }
 
-        // 城巴 CTB
+        // Citybus (CTB v2 API)
         function fetchCtbETA(item) {
-            var url1 = 'https://rt.data.gov.hk/v1/transport/citybus-nwfb/eta/ctb/' + item.stopId + '/' + item.route;
-            var url2 = 'https://data.etabus.gov.hk/v1/transport/citybus/eta/CTB/' + item.stopId + '/' + item.route;
+            var url = 'https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/' + encodeURIComponent(item.stopId) + '/' + encodeURIComponent(item.route);
 
-            httpGet(url1, function(err, res) {
-                var mainElem = document.getElementById('eta-main-' + item.id);
-                var subElem = document.getElementById('eta-sub-' + item.id);
-                if (!mainElem) return;
+            httpGet(url, function(err, res) {
+                if (!document.getElementById('eta-main-' + item.id)) return;
 
-                if (!err && res && res.data && res.data.length > 0) {
-                    updateEtaBox(mainElem, subElem, res.data);
-                } else {
-                    httpGet(url2, function(err2, res2) {
-                        if (!err2 && res2 && res2.data && res2.data.length > 0) {
-                            updateEtaBox(mainElem, subElem, res2.data);
-                        } else {
-                            mainElem.innerText = '未有班次';
-                            subElem.innerText = '非服務時間或未有預測';
-                        }
-                    });
+                if (err || !res || !Array.isArray(res.data)) {
+                    setRouteEtaDisplay(item.id, '連線失敗', '稍後自動重試');
+                    return;
                 }
+
+                updateEtaBox(item.id, res.data);
             });
         }
 
         // -------------------------------------------------------------
-        // 5. 車站動態搜尋與彈窗輔助函式
+        // 5. Stop search with batching, localStorage cache, and modal helpers
         // -------------------------------------------------------------
+        var STOP_CACHE_KEY = 'my_dashboard_stop_cache_v1';
+        var STOP_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+        var STOP_CACHE_MAX_ENTRIES = 300;
+        var STOP_FETCH_CONCURRENCY = 4;
+        var stopSearchToken = 0;
+
+        function readStopNameCache() {
+            try {
+                var raw = localStorage.getItem(STOP_CACHE_KEY);
+                if (!raw) return {};
+                var parsed = JSON.parse(raw);
+                return (parsed && typeof parsed === 'object') ? parsed : {};
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function writeStopNameCache(cache) {
+            try {
+                var keys = Object.keys(cache);
+                if (keys.length > STOP_CACHE_MAX_ENTRIES) {
+                    keys.sort(function(a, b) {
+                        return (cache[a].ts || 0) - (cache[b].ts || 0);
+                    });
+                    var removeCount = keys.length - STOP_CACHE_MAX_ENTRIES;
+                    for (var i = 0; i < removeCount; i++) {
+                        delete cache[keys[i]];
+                    }
+                }
+                localStorage.setItem(STOP_CACHE_KEY, JSON.stringify(cache));
+            } catch (e) {}
+        }
+
+        function populateStopOptionsWithCache(stops, selectElem, cachePrefix, buildStopUrl, searchToken) {
+            var total = stops.length;
+            if (total === 0) {
+                selectElem.innerHTML = '<option value="">暫無車站資料</option>';
+                return;
+            }
+
+            var cache = readStopNameCache();
+            var nowMs = new Date().getTime();
+            var results = new Array(total);
+            var pendingIndices = [];
+            var cacheDirty = false;
+
+            for (var i = 0; i < total; i++) {
+                var stopObj = stops[i];
+                var seq = stopObj._seq || (i + 1);
+                var cacheKey = cachePrefix + ':' + stopObj.stop;
+                var cached = cache[cacheKey];
+                if (cached && cached.name && (nowMs - (cached.ts || 0) < STOP_CACHE_TTL_MS)) {
+                    results[i] = {
+                        value: stopObj.stop + '|' + cached.name + '|' + stopObj._dest,
+                        text: '[' + stopObj._dirName + '] ' + seq + '. ' + cached.name
+                    };
+                } else {
+                    pendingIndices.push(i);
+                }
+            }
+
+            function renderSelectOptions() {
+                if (searchToken !== stopSearchToken) return;
+                selectElem.innerHTML = '<option value="">-- 請選擇乘車站 --</option>';
+                for (var j = 0; j < total; j++) {
+                    if (results[j]) {
+                        var opt = document.createElement('option');
+                        opt.value = results[j].value;
+                        opt.innerText = results[j].text;
+                        selectElem.appendChild(opt);
+                    }
+                }
+            }
+
+            if (pendingIndices.length === 0) {
+                renderSelectOptions();
+                return;
+            }
+
+            selectElem.innerHTML = '<option value="">載入車站中 (0/' + pendingIndices.length + ')...</option>';
+            var nextCursor = 0;
+            var finished = 0;
+            var inFlight = 0;
+
+            function pump() {
+                if (searchToken !== stopSearchToken) return;
+                while (inFlight < STOP_FETCH_CONCURRENCY && nextCursor < pendingIndices.length) {
+                    (function(idx) {
+                        var stopObj = stops[idx];
+                        var seq = stopObj._seq || (idx + 1);
+                        var cacheKey = cachePrefix + ':' + stopObj.stop;
+                        inFlight++;
+                        httpGet(buildStopUrl(stopObj.stop), function(err, data) {
+                            inFlight--;
+                            finished++;
+                            if (searchToken !== stopSearchToken) return;
+
+                            if (!err && data && data.data && data.data.name_tc) {
+                                var stopName = data.data.name_tc;
+                                cache[cacheKey] = { name: stopName, ts: new Date().getTime() };
+                                cacheDirty = true;
+                                results[idx] = {
+                                    value: stopObj.stop + '|' + stopName + '|' + stopObj._dest,
+                                    text: '[' + stopObj._dirName + '] ' + seq + '. ' + stopName
+                                };
+                            }
+
+                            if (finished === pendingIndices.length) {
+                                if (cacheDirty) writeStopNameCache(cache);
+                                renderSelectOptions();
+                            } else {
+                                selectElem.innerHTML = '<option value="">載入車站中 (' + finished + '/' + pendingIndices.length + ')...</option>';
+                                pump();
+                            }
+                        });
+                    })(pendingIndices[nextCursor++]);
+                }
+            }
+
+            pump();
+        }
+
         function onTypeChange() {
+            stopSearchToken++;
             var stopGroup = document.getElementById('stopSelectGroup');
             if (stopGroup) stopGroup.style.display = 'none';
         }
@@ -1271,37 +1675,44 @@
                 return;
             }
 
+            stopSearchToken++;
+            var currentToken = stopSearchToken;
             var selectElem = document.getElementById('addStopSelect');
             selectElem.innerHTML = '<option value="">載入車站中...</option>';
             document.getElementById('stopSelectGroup').style.display = 'block';
 
             if (type === 'ctb') {
-                searchCtbStops(route, selectElem);
+                searchCtbStops(route, selectElem, currentToken);
             } else if (type === 'kmb') {
-                searchKmbStops(route, selectElem);
+                searchKmbStops(route, selectElem, currentToken);
             } else if (type === 'gmb') {
-                searchGmbStops(route, selectElem);
+                searchGmbStops(route, selectElem, currentToken);
             }
         }
 
-        function searchKmbStops(route, selectElem) {
-            var outInfoUrl = 'https://data.etabus.gov.hk/v1/transport/kmb/route/' + route + '/outbound/1';
-            var inInfoUrl = 'https://data.etabus.gov.hk/v1/transport/kmb/route/' + route + '/inbound/1';
-            var outStopsUrl = 'https://data.etabus.gov.hk/v1/transport/kmb/route-stop/' + route + '/outbound/1';
-            var inStopsUrl = 'https://data.etabus.gov.hk/v1/transport/kmb/route-stop/' + route + '/inbound/1';
+        function searchKmbStops(route, selectElem, searchToken) {
+            var encRoute = encodeURIComponent(route);
+            var outInfoUrl = 'https://data.etabus.gov.hk/v1/transport/kmb/route/' + encRoute + '/outbound/1';
+            var inInfoUrl = 'https://data.etabus.gov.hk/v1/transport/kmb/route/' + encRoute + '/inbound/1';
+            var outStopsUrl = 'https://data.etabus.gov.hk/v1/transport/kmb/route-stop/' + encRoute + '/outbound/1';
+            var inStopsUrl = 'https://data.etabus.gov.hk/v1/transport/kmb/route-stop/' + encRoute + '/inbound/1';
 
             var outDest = '去程目的地';
             var inDest = '回程目的地';
 
             httpGet(outInfoUrl, function(e1, r1) {
+                if (searchToken !== stopSearchToken) return;
                 if (r1 && r1.data && r1.data.dest_tc) outDest = r1.data.dest_tc;
                 httpGet(inInfoUrl, function(e2, r2) {
+                    if (searchToken !== stopSearchToken) return;
                     if (r2 && r2.data && r2.data.dest_tc) inDest = r2.data.dest_tc;
 
                     httpGet(outStopsUrl, function(e3, r3) {
-                        var stopsOut = (r3 && r3.data) ? r3.data : [];
+                        if (searchToken !== stopSearchToken) return;
+                        var stopsOut = (r3 && Array.isArray(r3.data)) ? r3.data : [];
                         httpGet(inStopsUrl, function(e4, r4) {
-                            var stopsIn = (r4 && r4.data) ? r4.data : [];
+                            if (searchToken !== stopSearchToken) return;
+                            var stopsIn = (r4 && Array.isArray(r4.data)) ? r4.data : [];
                             var allStops = [];
 
                             for (var i = 0; i < stopsOut.length; i++) {
@@ -1322,67 +1733,41 @@
                                 return;
                             }
 
-                            populateKmbStopOptions(allStops, selectElem);
+                            populateKmbStopOptions(allStops, selectElem, searchToken);
                         });
                     });
                 });
             });
         }
 
-        function populateKmbStopOptions(stops, selectElem) {
-            selectElem.innerHTML = '<option value="">-- 請選擇乘車站 --</option>';
-            var total = stops.length;
-            var results = new Array(total);
-            var completed = 0;
-
-            if (total === 0) return;
-
-            for (var i = 0; i < total; i++) {
-                (function(index) {
-                    var stopObj = stops[index];
-                    var seq = stopObj._seq || (index + 1);
-                    var stopUrl = 'https://data.etabus.gov.hk/v1/transport/kmb/stop/' + stopObj.stop;
-                    httpGet(stopUrl, function(err, data) {
-                        completed++;
-                        if (data && data.data && data.data.name_tc) {
-                            results[index] = {
-                                value: stopObj.stop + '|' + data.data.name_tc + '|' + stopObj._dest,
-                                text: '[' + stopObj._dirName + '] ' + seq + '. ' + data.data.name_tc
-                            };
-                        }
-                        if (completed === total) {
-                            for (var j = 0; j < total; j++) {
-                                if (results[j]) {
-                                    var opt = document.createElement('option');
-                                    opt.value = results[j].value;
-                                    opt.innerText = results[j].text;
-                                    selectElem.appendChild(opt);
-                                }
-                            }
-                        }
-                    });
-                })(i);
-            }
+        function populateKmbStopOptions(stops, selectElem, searchToken) {
+            populateStopOptionsWithCache(stops, selectElem, 'kmb', function(stopId) {
+                return 'https://data.etabus.gov.hk/v1/transport/kmb/stop/' + encodeURIComponent(stopId);
+            }, searchToken);
         }
 
-        function searchCtbStops(route, selectElem) {
-            var routeInfoUrl = 'https://rt.data.gov.hk/v1/transport/citybus-nwfb/route/ctb/' + route;
-            var outUrl = 'https://rt.data.gov.hk/v1/transport/citybus-nwfb/route-stop/ctb/' + route + '/outbound';
-            var inUrl = 'https://rt.data.gov.hk/v1/transport/citybus-nwfb/route-stop/ctb/' + route + '/inbound';
+        function searchCtbStops(route, selectElem, searchToken) {
+            var encRoute = encodeURIComponent(route);
+            var routeInfoUrl = 'https://rt.data.gov.hk/v2/transport/citybus/route/CTB/' + encRoute;
+            var outUrl = 'https://rt.data.gov.hk/v2/transport/citybus/route-stop/CTB/' + encRoute + '/outbound';
+            var inUrl = 'https://rt.data.gov.hk/v2/transport/citybus/route-stop/CTB/' + encRoute + '/inbound';
 
             var outDest = '去程目的地';
             var inDest = '回程目的地';
 
             httpGet(routeInfoUrl, function(e1, r1) {
+                if (searchToken !== stopSearchToken) return;
                 if (r1 && r1.data) {
                     if (r1.data.dest_tc) outDest = r1.data.dest_tc;
                     if (r1.data.orig_tc) inDest = r1.data.orig_tc;
                 }
 
                 httpGet(outUrl, function(e2, r2) {
-                    var stopsOut = (r2 && r2.data) ? r2.data : [];
+                    if (searchToken !== stopSearchToken) return;
+                    var stopsOut = (r2 && Array.isArray(r2.data)) ? r2.data : [];
                     httpGet(inUrl, function(e3, r3) {
-                        var stopsIn = (r3 && r3.data) ? r3.data : [];
+                        if (searchToken !== stopSearchToken) return;
+                        var stopsIn = (r3 && Array.isArray(r3.data)) ? r3.data : [];
                         var allStops = [];
 
                         for (var i = 0; i < stopsOut.length; i++) {
@@ -1403,68 +1788,40 @@
                             return;
                         }
 
-                        populateCtbStopOptions(allStops, selectElem);
+                        populateCtbStopOptions(allStops, selectElem, searchToken);
                     });
                 });
             });
         }
 
-        function populateCtbStopOptions(stops, selectElem) {
-            selectElem.innerHTML = '<option value="">-- 請選擇乘車站 --</option>';
-            var total = stops.length;
-            var results = new Array(total);
-            var completed = 0;
-
-            if (total === 0) return;
-
-            for (var i = 0; i < total; i++) {
-                (function(index) {
-                    var stopObj = stops[index];
-                    var seq = stopObj._seq || (index + 1);
-                    var stopUrl = 'https://rt.data.gov.hk/v1/transport/citybus-nwfb/stop/' + stopObj.stop;
-                    httpGet(stopUrl, function(err, data) {
-                        completed++;
-                        if (data && data.data && data.data.name_tc) {
-                            results[index] = {
-                                value: stopObj.stop + '|' + data.data.name_tc + '|' + stopObj._dest,
-                                text: '[' + stopObj._dirName + '] ' + seq + '. ' + data.data.name_tc
-                            };
-                        }
-                        if (completed === total) {
-                            for (var j = 0; j < total; j++) {
-                                if (results[j]) {
-                                    var opt = document.createElement('option');
-                                    opt.value = results[j].value;
-                                    opt.innerText = results[j].text;
-                                    selectElem.appendChild(opt);
-                                }
-                            }
-                        }
-                    });
-                })(i);
-            }
+        function populateCtbStopOptions(stops, selectElem, searchToken) {
+            populateStopOptionsWithCache(stops, selectElem, 'ctb', function(stopId) {
+                return 'https://rt.data.gov.hk/v2/transport/citybus/stop/' + encodeURIComponent(stopId);
+            }, searchToken);
         }
 
-        // 專線小巴搜尋邏輯（修正 route_seq 欄位解析）
-        function searchGmbStops(route, selectElem) {
+        // Green Minibus (GMB) stop search with route_seq handling
+        function searchGmbStops(route, selectElem, searchToken) {
             var regions = ['NT', 'KL', 'HK'];
             var matchingRoutes = [];
             var regionIndex = 0;
 
             function checkNextRegion() {
+                if (searchToken !== stopSearchToken) return;
                 if (regionIndex >= regions.length) {
                     if (matchingRoutes.length === 0) {
                         selectElem.innerHTML = '<option value="">未找到此專線小巴路線，請檢查號碼</option>';
                     } else {
-                        processGmbMultipleRoutes(matchingRoutes, selectElem);
+                        processGmbMultipleRoutes(matchingRoutes, selectElem, searchToken);
                     }
                     return;
                 }
 
                 var reg = regions[regionIndex++];
-                var url = 'https://data.etagmb.gov.hk/route/' + reg + '/' + route;
+                var url = 'https://data.etagmb.gov.hk/route/' + reg + '/' + encodeURIComponent(route);
                 httpGet(url, function(err, res) {
-                    if (!err && res && res.data && res.data.length > 0) {
+                    if (searchToken !== stopSearchToken) return;
+                    if (!err && res && Array.isArray(res.data) && res.data.length > 0) {
                         for (var i = 0; i < res.data.length; i++) {
                             matchingRoutes.push(res.data[i]);
                         }
@@ -1476,7 +1833,7 @@
             checkNextRegion();
         }
 
-        function processGmbMultipleRoutes(routesArray, selectElem) {
+        function processGmbMultipleRoutes(routesArray, selectElem, searchToken) {
             var allStopTasks = [];
 
             for (var r = 0; r < routesArray.length; r++) {
@@ -1507,8 +1864,9 @@
                 (function(task) {
                     var url = 'https://data.etagmb.gov.hk/route-stop/' + task.routeId + '/' + task.dirSeq;
                     httpGet(url, function(err, res) {
+                        if (searchToken !== stopSearchToken) return;
                         completedTasks++;
-                        if (!err && res && res.data && res.data.route_stops) {
+                        if (!err && res && res.data && Array.isArray(res.data.route_stops)) {
                             var stops = res.data.route_stops;
                             for (var s = 0; s < stops.length; s++) {
                                 allStops.push({
@@ -1552,7 +1910,7 @@
 
         function saveNewRoute() {
             var type = document.getElementById('addType').value;
-            var route = document.getElementById('addRoute').value.trim();
+            var route = document.getElementById('addRoute').value.trim().toUpperCase();
             var dest = document.getElementById('addDest').value.trim() || '往 目的地';
             var stopName = document.getElementById('addStopName').value.trim() || '附近車站';
             var stopId = document.getElementById('addStopId').value.trim();
