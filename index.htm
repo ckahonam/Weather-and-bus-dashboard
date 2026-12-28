@@ -1045,7 +1045,6 @@
         // 3. Route storage, edit mode, and modal controls
         // -------------------------------------------------------------
         var defaultRoutes = [
-            { id: '64k_1', type: 'kmb', route: '64K', dest: '往 大埔墟站', stopName: '較寮下', stopId: 'DC6749D20ED5C948' },
             { id: '283_mwh', type: 'kmb', route: '283', dest: '往 沙田市中心', stopName: '美林邨美槐樓', stopId: '924D67DD8AB7683D' },
             { id: '989_mwh', type: 'ctb', route: '989', dest: '往 西灣河', stopName: '美林邨美槐樓', stopId: '003096' },
             { id: '63a_msc', type: 'gmb', route: '63A', dest: '往 大圍站', stopName: '美城苑', stopId: '2008224/1/2' }
@@ -1053,7 +1052,6 @@
 
         // One-time migration for known-invalid default stop IDs saved on existing tablets
         var LEGACY_STOP_MIGRATIONS = {
-            'kmb|64K|B3A1C78E3AD54316': { stopId: 'DC6749D20ED5C948', dest: '往 大埔墟站', stopName: '較寮下' },
             'kmb|283|B8A9CA9839CAED6D': { stopId: '924D67DD8AB7683D', dest: '往 沙田市中心', stopName: '美林邨美槐樓' },
             'ctb|989|003298': { stopId: '003096', dest: '往 西灣河', stopName: '美林邨美槐樓' }
         };
